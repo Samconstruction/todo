@@ -1,6 +1,6 @@
 {
-  "name": "SAM Works",
-  "short_name": "SAM Works",
+  "name": "SAM Construction To-Do",
+  "short_name": "SAM To-Do",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
