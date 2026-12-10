@@ -7,7 +7,9 @@ function offlinePage(){return new Response('<!DOCTYPE html><html><head><meta cha
   '<button onclick="location.reload()" style="font:inherit;font-weight:800;font-size:17px;padding:14px 22px;border:0;border-radius:14px;background:#1b8f7b;color:#fff;width:100%">Try again · Intentar otra vez</button>'+
   '<p style="margin:18px 0 0"><a href="tel:+18457876803" style="color:#0e6b5c;font-weight:700">Call the office · Llamar a la oficina<br>(845) 787-6803</a></p></div></body></html>',{headers:{'content-type':'text/html; charset=utf-8'}});}
 // Phone ↔ app (Yossi, Dec 6): a notification swiped away (or tapped) on the phone also closes its card in the app.
-function ncSave(n){var d=n.data||{},f=d.FCM_MSG||{},nt=f.notification||{},rec={t:n.title||nt.title||'',tag:n.tag||'',at:Date.now()};
+/* ChatGPT idea 805: two notifications closed at the same moment are saved one after the other, so neither is lost */
+var NCQ=Promise.resolve();function ncSave(n){NCQ=NCQ.then(function(){return ncSave0(n);},function(){return ncSave0(n);});return NCQ;}
+function ncSave0(n){var d=n.data||{},f=d.FCM_MSG||{},nt=f.notification||{},rec={t:n.title||nt.title||'',tag:n.tag||'',at:Date.now()};
   return caches.open('sam-notif').then(function(c){return c.match('closed').then(function(r){return r?r.json():[];}).catch(function(){return [];}).then(function(a){a=(a||[]).filter(function(x){return Date.now()-x.at<3*864e5;});a.push(rec);a=a.slice(-80);return c.put('closed',new Response(JSON.stringify(a),{headers:{'content-type':'application/json'}}));});})
     .then(function(){return self.clients.matchAll({type:'window',includeUncontrolled:true});}).then(function(l){l.forEach(function(c){c.postMessage({type:'nclosed',t:rec.t,tag:rec.tag});});}).catch(function(){});}
 self.addEventListener('notificationclose',function(e){e.waitUntil(ncSave(e.notification));});
@@ -35,6 +37,7 @@ self.addEventListener('fetch',function(e){
   var r=e.request;if(r.method!=='GET')return;var u=new URL(r.url);
   if(u.origin!==self.location.origin||u.pathname.indexOf(SP)!==0||/version\.json/.test(u.pathname))return;
   if(u.pathname.indexOf('/todo/beta')===0)return; // the TEST app has its own
+  if(/\/sign\.html$/.test(u.pathname))return; // Dec 10: the customer signing page is never the app (and never cached as the app)
   if(u.searchParams.has('swskip'))return; // client-core #36: the app fetches a new version straight from the network before reloading
   var nav=r.mode==='navigate'||u.pathname===SP||u.pathname===SP+'index.html',key=nav?SP:r;
   if(!nav&&/\.(png|jpe?g|svg|ico|webp|webmanifest)$|\/pdf(\.worker)?\.min\.js$|\/manifest\.json$/i.test(u.pathname)){ /* icons, pdf.js, manifest: the saved copy at once; refreshed in the background once a day */
@@ -46,7 +49,7 @@ self.addEventListener('fetch',function(e){
   var saved=caches.match(key);
   e.respondWith(new Promise(function(done){var over=false;function give(x){if(!over&&x){over=true;done(x);}}
     net.then(function(res){if(res&&res.ok)give(res);else saved.then(function(m){give(m||res);});} /* a GitHub error page (404/500 while it updates) never replaces the working saved copy (one-pass review) */,function(){saved.then(function(m){give(m);if(!over){if(nav)caches.match(SP).then(function(m2){give(m2||offlinePage());});else give(Response.error());}}); /* client-core #47: only a page request may get the saved app page */});
-    setTimeout(function(){saved.then(give);},nav?400:4000);})); /* weak signal: the saved app opens after 0.4 s (was 2 s); the new one still loads in the background and the app reloads itself when a new version is out */
+    setTimeout(function(){saved.then(give);},nav?400:1500); /* Dec 8 list: a saved file is used after 1.5 s of weak signal (was 4 s) */})); /* weak signal: the saved app opens after 0.4 s (was 2 s); the new one still loads in the background and the app reloads itself when a new version is out */
 });
 
 
