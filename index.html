@@ -297,6 +297,7 @@ var FB_CONFIG={apiKey:"AIzaSyC_2FSwxf4zIPNoT_VGQ5NpgG7-YZ0CiGU",authDomain:"sam-
 var PEOPLE=['Yossi','Rocky','Ashley'];
 var ES={"Could not connect. Check your signal and try again.":"No se pudo conectar. Revisa tu señal e intenta de nuevo.","To-Do":"Tareas","Who is using this phone?":"¿Quién usa este teléfono?","Saving…":"Guardando…","Cancel":"Cancelar","Loading…":"Cargando…","Try again":"Intentar de nuevo","Overdue":"Atrasadas","Coming up":"Próximas","No date":"Sin fecha","Nothing open for ":"No hay tareas pendientes para ",". Tap + to add a task.":". Toca + para agregar una tarea.","Completed":"Completadas","Added by ":"Agregada por "," · updated by ":" · actualizada por ","Overdue · ":"Atrasada · ","Push →":"Mover →","Could not save — check signal":"No se pudo guardar — revisa la señal","Could not load the list. Check your signal.":"No se pudo cargar la lista. Revisa tu señal.","What needs to be done?":"¿Qué hay que hacer?","Note — details (optional)":"Nota — detalles (opcional)","Address (optional)":"Dirección (opcional)","For":"Para","Date":"Fecha","Time (optional)":"Hora (opcional)","Mark as urgent":"Marcar como urgente","URGENT":"URGENTE","Add task":"Agregar tarea","Save changes":"Guardar cambios","Delete task":"Borrar tarea","Moved to ":"Movida a ","Push to later":"Mover para después","1 day later":"1 día después","2 days later":"2 días después","1 week later":"1 semana después","Or pick a date":"O elige una fecha","Move to this date":"Mover a esta fecha","Language":"Idioma","Turn on notifications":"Activa las notificaciones","Get alerts for new tasks and reminders.":"Recibe avisos de trabajos nuevos y recordatorios.","Allow":"Permitir","Notifications are on":"Notificaciones activadas","Notifications are blocked. Turn them on in your phone settings for this app.":"Las notificaciones están bloqueadas. Actívalas en los ajustes del teléfono para esta app.","To get notifications on iPhone, open SAM Works from your home screen icon.":"Para recibir notificaciones en iPhone, abre SAM Works desde el ícono de tu pantalla de inicio.","Notifications":"Notificaciones","Enter your PIN":"Ingresa tu PIN","Checking…":"Verificando…","Wrong PIN. Try again.":"PIN incorrecto. Intenta de nuevo.","Back":"Atrás","Check on map":"Ver en el mapa","I'm on the crew":"Estoy en la cuadrilla","My jobs":"Mis trabajos","No jobs right now.":"No tienes trabajos por ahora.","Manage crew":"Administrar cuadrilla","workers":"trabajadores","Add worker":"Agregar trabajador","Name":"Nombre","Phone number":"Número de teléfono","PIN (last 4 of phone)":"PIN (últimos 4 del teléfono)","Save":"Guardar","Tap again to remove":"Toca otra vez para quitar","That PIN is already used by someone else. Type a different 4-digit PIN.":"Ese PIN ya lo usa otra persona. Escribe otro PIN de 4 dígitos.","Enter a name and phone number.":"Escribe un nombre y un número de teléfono.","selected":"elegidos","Search name":"Buscar nombre","Pick at least one person.":"Elige al menos una persona.","Uploading photo…":"Subiendo foto…","Photo added":"Foto agregada","Could not upload the photo.":"No se pudo subir la foto.","Call":"Llamar","All jobs":"Todos los trabajos","Edit worker":"Editar trabajador","jobs to":"trabajos a","Phone list":"Lista de teléfonos"};
 var LANG=null;
+Object.assign(ES,{"One total only – the lines show no prices on the PDF": "Un solo total – las líneas no muestran precios en el PDF", "Prices show on each line again": "Los precios vuelven a mostrarse en cada línea", "PRICES ON THE PDF": "PRECIOS EN EL PDF", "Price on each line": "Precio en cada línea", "One total only": "Un solo total"});
 Object.assign(ES,{"Estimates & Invoices – simpler, full screen": "Presupuestos y facturas – más simple, pantalla completa", "Every screen in Estimates & Invoices now opens full screen. The estimate page has one big Send button with Mark as sent and Customer answered under it; Change the estimate opens its own page (Tell Claude what to change, the lines, Finish). Sending shows WhatsApp / Text / Email first. No white buttons, fewer small texts.": "Cada pantalla de Presupuestos y facturas ahora abre en pantalla completa. La página del presupuesto tiene un solo botón grande Enviar con Marcar como enviado y El cliente contestó debajo; Cambiar el presupuesto abre su propia página (Dile a Claude qué cambiar, las líneas, Terminar). Enviar muestra primero WhatsApp / Texto / Email. Sin botones blancos, menos textos pequeños."});
 Object.assign(ES,{"Name – pick or type": "Nombre – elige o escribe", "WHAT'S THE JOB?": "¿CUÁL ES EL TRABAJO?", "Make the estimate": "Hacer el presupuesto", "Save – make it later": "Guardar – hacerlo después"});
 Object.assign(ES,{"Add a note (optional)": "Agregar una nota (opcional)"});
@@ -3931,7 +3932,7 @@ function openPinChange(){if(vaBlock())return;
 }
 // ---------- Notifications open the right screen ----------
 // Auto-update: when the app comes back on screen, check if a newer version is out and reload into it (never while something is open).
-var BUILD='202612161723',lastUpd=0;
+var BUILD='202612162240',lastUpd=0;
 function checkUpdate(force){if(!force&&Date.now()-lastUpd<120000)return;lastUpd=Date.now();
   fetch('version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
     if(!v||!v.v||v.v===BUILD)return;
@@ -10183,17 +10184,18 @@ function estEdBar(e){var d=estEdOf(e);if(!d)return null;var busy=estLocked('line
 /* talk instead of typing (same as the New estimate box). Only one mic at a time; it stops when you send, open something else or leave the page. */
 var EST_MICSTOP=null;
 function estMicStop(){var f=EST_MICSTOP;EST_MICSTOP=null;if(f)try{f();}catch(x){}}
+var EST_MICDONE=null;function estMicDone(){estMicStop();var p=EST_MICDONE||Promise.resolve();EST_MICDONE=null;return p;} /* Dec 16: the last words come in a moment after the mic stops – wait for them before sending */
 function estMic(ta){var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,b;
-  function stop(){if(EST_MICSTOP===stop)EST_MICSTOP=null;if(rec){var r=rec;rec=null;try{r.stop();}catch(x){}}if(b)b.classList.remove('on');}
+  function stop(){if(EST_MICSTOP===stop)EST_MICSTOP=null;if(rec){var r=rec;rec=null;if(!r._end)EST_MICDONE=new Promise(function(ok){r._done=ok;setTimeout(ok,1800);});try{r.stop();}catch(x){if(r._done)r._done();}}if(b)b.classList.remove('on');}
   b=el('button',{class:'mic',type:'button','aria-label':T('Talk'),html:'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg>',onclick:function(){
     if(rec){stop();return;}
     if(!SR){ta.focus();toast(T('Tap the 🎤 on your keyboard and talk'));return;}
     estMicStop();
-    var base=ta.value?ta.value.replace(/\s*$/,' '):'';rec=new SR();rec.lang=LANG==='es'?'es-US':'en-US';rec.continuous=true;rec.interimResults=true;
-    rec.onresult=function(ev){if(!rec)return;
+    var base=ta.value?ta.value.replace(/\s*$/,' '):'';var r0=rec=new SR();rec.lang=LANG==='es'?'es-US':'en-US';rec.continuous=true;rec.interimResults=true;
+    rec.onresult=function(ev){if(r0._end)return; /* Dec 16: words that arrive right after Stop are kept */
       if(!ta.isConnected){var nt=S.view==='estone'?document.querySelector('.estask textarea'):null;if(!nt){stop();return;}ta=nt;} /* the page was redrawn: keep writing into the new box */
       var fin='',tmp='';for(var i=0;i<ev.results.length;i++){if(ev.results[i].isFinal)fin+=ev.results[i][0].transcript;else tmp+=ev.results[i][0].transcript;}ta.value=base+fin+tmp;try{ta.dispatchEvent(new Event('input'));}catch(x){}};
-    rec.onerror=function(ev){stop();if(ev&&ev.error!=='aborted'&&ev.error!=='no-speech'){ta.focus();toast(T('Tap the 🎤 on your keyboard and talk'));}};rec.onend=function(){if(rec)stop();};
+    rec.onerror=function(ev){stop();if(ev&&ev.error!=='aborted'&&ev.error!=='no-speech'){ta.focus();toast(T('Tap the 🎤 on your keyboard and talk'));}};rec.onend=function(){r0._end=1;if(r0._done)r0._done();if(rec===r0)stop();};
     try{rec.start();EST_MICSTOP=stop;b.classList.add('on');haptic();}catch(x){stop();ta.focus();}}});
   return b;}
 /* "Claude is working" / taking long / could not read / sent by hand */
@@ -10233,6 +10235,8 @@ function estLinesCompact(e){var L=e.lines,box=el('div',{class:'estc'});
     else if(it.section&&it.section!==sec&&jobs.length<2&&L.line_items.some(function(q){return q.section&&q.section!==it.section;}))box.appendChild(el('div',{class:'estcs',text:it.section}));sec=it.section;n++;
     box.appendChild(row(it,String(n),function(){estLineEdit(e,i);}));});
   box.appendChild(el('div',{class:'estct'},el('span',{text:T('Total')}),el('b',{text:estMoney(L.total)})));
+  if(!S.viewAs){var otSet=function(on){if(!!L.one_total===on)return;var L2=JSON.parse(JSON.stringify(L));if(on)L2.one_total=true;else delete L2.one_total;estSaveLines(e,L2,on?T('One total only – the lines show no prices on the PDF'):T('Prices show on each line again'),1).catch(function(){});};
+    box.appendChild(el('div',{class:'fl',style:'margin-top:10px',text:T('PRICES ON THE PDF')}));box.appendChild(el('div',{class:'seg wide'},el('button',{type:'button',class:L.one_total?'':'on',onclick:function(){otSet(false);}},T('Price on each line')),el('button',{type:'button',class:L.one_total?'on':'',onclick:function(){otSet(true);}},T('One total only'))));} /* Dec 16 (Yossi): itemized, one total */
   if((L.optional_items||[]).length){box.appendChild(el('div',{class:'estcs',text:T('OPTIONAL – not in the total')}));L.optional_items.forEach(function(it,j){box.appendChild(row(it,'',function(){estLineEdit(e,j,true);}));});}
   if(L.office_note)box.appendChild(el('div',{class:'eststale',text:'🤖 '+L.office_note}));
   var ni=(L.not_included||[]).length;
@@ -10317,7 +10321,7 @@ function estCheckedRow(e){if(!e.lines||!e.lines.line_items||e.status==='claude'|
 function estAskBox(e){if(!(e.lines&&e.lines.line_items)&&!e.pdf||estWorking(e)||S.viewAs)return null; /* Dec 14: a PDF-only estimate can be changed too – Claude copies the PDF, then changes it */S.estDraft=S.estDraft||{};
   var ta=el('textarea',{class:'in',rows:'3',placeholder:T('e.g. demo 1500, add a dumpster line')});ta.value=S.estDraft[e.id]||'';ta.addEventListener('input',function(){S.estDraft[e.id]=ta.value;});
   return el('div',{class:'estask'},el('div',{class:'fl',text:'✏️ '+T('ASK CLAUDE TO CHANGE')}),el('div',{class:'voice2'},estMic(ta),ta),
-    estBtn('ask:'+e.id,'primary','🤖 '+T('Send the change to Claude'),function(){estMicStop();var t=ta.value.trim();if(!t){ta.focus();toast(T('Type or say the change first.'));return;}return estAsk(e,t);},'margin-top:10px;width:100%'));}
+    estBtn('ask:'+e.id,'primary','🤖 '+T('Send the change to Claude'),function(){return estMicDone().then(function(){var t=ta.value.trim();if(!t){ta.focus();toast(T('Type or say the change first.'));return;}return estAsk(e,t);});},'margin-top:10px;width:100%'));}
 /* Settings (Yossi): the Claude Code scheduled tasks that make the estimates – fire URL + token, up to 3. The phone never gets the token back. */
 function openEstRt(){var box=el('div',{},skel());
   function save(p,msg){p.rid=rid();call('estRtSave',p).then(function(r){estApply(r);paint(r.rt);toast('✓ '+msg);},function(er){toast('❗ '+errText(er));});}
