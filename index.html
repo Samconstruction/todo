@@ -3932,7 +3932,7 @@ function openPinChange(){if(vaBlock())return;
 }
 // ---------- Notifications open the right screen ----------
 // Auto-update: when the app comes back on screen, check if a newer version is out and reload into it (never while something is open).
-var BUILD='202612162310',lastUpd=0;
+var BUILD='202612162318',lastUpd=0;
 function checkUpdate(force){if(!force&&Date.now()-lastUpd<120000)return;lastUpd=Date.now();
   fetch('version.json?x='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){
     if(!v||!v.v||v.v===BUILD)return;
@@ -10595,7 +10595,7 @@ function qbDoc(kind,id,q,name,get){var key='qbpdf_'+kind+'_'+id+'_'+(q.pdf||q.id
 function estDocs(e,f,sgGo){var out=[],va=S.viewAs,id=e.id,tot=estMoney(invEstTotal(e)),q=qbJ(e.qbo),inQ=!!(q.id&&!q.deleted),st=null,canEd=!va&&!!(e.lines||estAskBox(e));  function seen(k,i,since){var d=el('div',{class:'signst'});signInfoLoad(k,i,d,since);return d;}
   /* 1 */ out.push(docCard({icon:'📄',title:T('SAM Works estimate')+(e.num?' #'+e.num:''),sub:tot+' · '+T('tap to open'),pill:f.signed?T('Signed'):'',ok:1,info:inQ||va?null:seen('est',id,e.pdfAt),open:function(){if(estEdOf(e))estPdfGo(e);else pdfFull(e);},btns:[['⇪','Share',function(){estPdfGo(e);}],['🖨','Print',function(){estPdfGo(e,true);}],canEd&&!e.lines?['✎','Edit',function(){estEditOpen(e);}]:null]})); /* Dec 16: with lines, Change the estimate is the one button */
   /* 2 */ if(!va&&!f.lost&&isOffice()){if(inQ&&!qbOn()){var nm=T('QuickBooks estimate')+' #'+(q.num||q.id),D=q.pdf?qbDoc('est',id,q,nm,function(){return qbhPdfGet('est',id,q.pdf);}):null;
-      out.push(docCard({icon:'📗',title:nm,sub:estMoney(q.total||0)+(D?' · '+T('tap to open'):'')+(q.custName?' · '+q.custName:''),info:seen('est',id,q.updAt),open:D&&D.open,btns:[D?['⇪','Share',D.share]:null,D?['🖨','Print',D.print]:null],body:D?null:qbEstBox(e)}));} /* Dec 16 (Yossi): one Send – the button on top */
+      out.push(docCard({icon:'📗',title:nm,sub:estMoney(q.total||0)+(D?' · '+T('tap to open'):'')+(q.custName?' · '+q.custName:''),info:seen('est',id,q.updAt),open:D&&D.open,btns:[D?['⇪','Share',D.share]:null,D?['🖨','Print',D.print]:null],body:D&&!(q.old||q.st==='wait'||q.updErr)?null:qbEstBox(e)})); /* Dec 16 fix: Update QuickBooks shows here when QuickBooks has the old version (it was hidden) */} /* Dec 16 (Yossi): one Send – the button on top */
     else{var qb=null;try{qb=qbEstBox(e);}catch(x){}if(qb&&(inQ||!f.inv.length))out.push(docCard({icon:'📗',title:T('QuickBooks estimate'),sub:inQ?'':T('Not made yet'),info:inQ?seen('est',id):null,body:qb}));}}
   /* 3 + 4: every invoice, the newest first */
   f.inv.slice().reverse().forEach(function(L,k){var io={id:'inv'+L.n,pdf:L.f,pdfName:'Invoice '+L.n+'.pdf',customer:T('SAM Works invoice')+' #'+L.n,address:''},r=invMoneyRow(L),pd=invPaidOf(L),isPd=pd>0&&pd>=(+L.amt||0)-0.005;
