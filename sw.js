@@ -18,33 +18,57 @@ self.addEventListener('notificationclick',function(e){
   var d=e.notification.data||{},f=d.FCM_MSG||{},go=d.go||(f.data&&f.data.go)||'',gt=d.gt||(f.data&&f.data.gt)||'',gm=d.gm||(f.data&&f.data.gm)||'';
   if(!go){try{go=new URL((f.fcmOptions&&f.fcmOptions.link)||(f.notification&&f.notification.click_action)||'x:').searchParams.get('go')||'';}catch(x){}}
   e.stopImmediatePropagation();e.notification.close();e.waitUntil(ncSave(e.notification));
+  /* Dec 17 notifications: opening one notification = that thing is seen – the other notifications about the same thing (same chat / task / estimate) close too */
+  if(/:/.test(go))e.waitUntil(self.registration.getNotifications().then(function(ns){return Promise.all(ns.map(function(n){var x=n.data||{},y=x.FCM_MSG||{};if((x.go||(y.data&&y.data.go)||'')===go){n.close();return ncSave(n);}}));}).catch(function(){})); /* Dec 17 bug fix: n.close() fires no notificationclose, so each one closed here is saved as closed too (closes its card in the app) */
   var url=SCOPE+(go?'?go='+encodeURIComponent(go)+(gt?'&gt='+encodeURIComponent(gt):'')+(gm?'&gm='+encodeURIComponent(gm):''):'');
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(list){
-    for(var i=0;i<list.length;i++){if(list[i].url.indexOf(SCOPE)===0&&'focus' in list[i]){list[i].postMessage({type:'go',go:go,gt:gt,gm:gm});return list[i].focus();}}
+    for(var i=0;i<list.length;i++){if(list[i].url.indexOf(SCOPE)===0&&!/\/sign\.html/.test(new URL(list[i].url).pathname)&&'focus' in list[i]){ /* Dec 17 bug fix: a customer signing page open in a tab is not the app */list[i].postMessage({type:'go',go:go,gt:gt,gm:gm});return list[i].focus();}}
     return self.clients.openWindow(url);
   }));
 });
+/* Dec 17 Yossi (Q17): a silent 'close' push – the person saw it on another phone: close the same notifications here and show nothing.
+   Registered before Firebase, so Firebase never handles it (data-only: {kind:'close', close:'[{tag,go}]'}). */
+function swGoOf(n){var d=n.data||{},f=d.FCM_MSG||{};return String(d.go||(f.data&&f.data.go)||'');}
+function swTagHit(tg,go){var p=String(go).split(':'),k=p[0],id=p.slice(1).join(':');if(!id||!tg)return false;if(k==='chat')return tg==='chat-'+id||tg.indexOf(id+'-')===0;if(k==='task')return tg.indexOf(id+'-')===0||tg.indexOf('rem-'+id+'-')===0;if(k==='est')return tg==='est-'+id||tg==='sign-'+id;return false;}
+self.addEventListener('push',function(e){var p=null;try{p=e.data?e.data.json():null;}catch(x){return;}var d=(p&&p.data)||p||{};if(!d||d.kind!=='close')return;
+  e.stopImmediatePropagation();var L=[];try{L=JSON.parse(d.close||'[]')||[];}catch(x){}if(!Array.isArray(L))L=[];
+  e.waitUntil(self.registration.getNotifications().then(function(ns){return Promise.all(ns.map(function(n){var g=swGoOf(n),tg=String(n.tag||'');if(L.some(function(x){return x&&((x.tag&&x.tag===tg)||(x.go&&(x.go===g||swTagHit(tg,x.go))));})){n.close();return ncSave(n);}}));}).catch(function(){})
+    .then(function(){return self.clients.matchAll({type:'window',includeUncontrolled:true});}).then(function(cl){cl.forEach(function(c){c.postMessage({type:'nclose',close:L});});}).catch(function(){}));});
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 firebase.initializeApp({apiKey:"AIzaSyC_2FSwxf4zIPNoT_VGQ5NpgG7-YZ0CiGU",authDomain:"sam-to-do.firebaseapp.com",projectId:"sam-to-do",storageBucket:"sam-to-do.firebasestorage.app",messagingSenderId:"853325320603",appId:"1:853325320603:web:053bfc903ff3ccb4f2513e"});
 firebase.messaging();
-self.addEventListener('install',function(e){self.skipWaiting();e.waitUntil(caches.open(CACHE).then(function(c){return c.match(SP).then(function(have){if(have)return;return fetch(SCOPE,{cache:'no-cache',credentials:'same-origin'}).then(function(r){if(r&&r.ok)return c.put(SP,r);});});}).catch(function(){}));});
+/* Dec 17 speed: the app is in parts (index.html + app.js + es.js + wn.js, each with ?v=<its own version>). A page is saved only together with its app.js and es.js,
+   so the saved app always opens with no signal. These files never change under the same ?v=, so the saved copy is used at once. */
+var ASSET_RE=/(?:app|es|wn)\.js\?v=[0-9a-z]+/g;
+function assetsOf(tx,all){return (String(tx).match(ASSET_RE)||[]).filter(function(u,i,a){return a.indexOf(u)===i&&(all||!/^wn\./.test(u));}).map(function(u){return SCOPE+u;});}
+var INFL={}; /* one download per file, even when the page and the saving ask for it at the same moment */
+function getAsset(c,url){if(INFL[url])return INFL[url];var p=INFL[url]=c.match(url,{ignoreVary:true}).then(function(m){if(m)return;return fetch(url,{credentials:'same-origin'}).then(function(r){if(!r||!r.ok)throw new Error('asset '+url);return c.put(url,r);});});p.then(function(){delete INFL[url];},function(){delete INFL[url];});return p;}
+function saveAssets(c,tx){return Promise.all(assetsOf(tx).map(function(url){return getAsset(c,url);}));}
+function dropOldAssets(c,keep){return c.keys().then(function(ks){return Promise.all(ks.filter(function(k){return /\/(app|es|wn)\.js\?v=/.test(k.url)&&keep.indexOf(k.url)<0;}).map(function(k){return c.delete(k);}));}).catch(function(){});}
+self.addEventListener('install',function(e){self.skipWaiting();e.waitUntil(caches.open(CACHE).then(function(c){return c.match(SP).then(function(have){if(have)return have.text().then(function(tx){return saveAssets(c,tx);});return fetch(SCOPE,{cache:'no-cache',credentials:'same-origin'}).then(function(r){if(r&&r.ok){var cp=r.clone();return r.text().then(function(tx){return saveAssets(c,tx).then(function(){return c.put(SP,cp);});});}});});}).catch(function(){}));});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return /^sam-app-v/.test(k)&&k!==CACHE;}).map(function(k){return caches.delete(k);}));}).catch(function(){}).then(function(){return self.clients.claim();}));}); // old saved copies are removed when the cache name changes (the shared-PDF cache stays)
 // Keep the app on the phone so it opens right away: try the network, but if it is slow (bad signal) show the saved copy after 2 seconds.
 // The network answer still updates the saved copy, and the app reloads itself when a new version is out.
-var CACHE='sam-app-v1';
+var CACHE='sam-app-v2'; /* Dec 17 speed: the app is in parts now */ /* Dec 17 Yossi: bumped */ /* Dec 17 bug fix: bumped */ /* Dec 17 notifications: bumped with the notification change */
 self.addEventListener('fetch',function(e){
   var r=e.request;if(r.method!=='GET')return;var u=new URL(r.url);
   if(u.origin!==self.location.origin||u.pathname.indexOf(SP)!==0||/version\.json/.test(u.pathname))return;
   if(u.pathname.indexOf('/todo/beta')===0)return; // the TEST app has its own
   if(/\/sign\.html$/.test(u.pathname))return; // Dec 10: the customer signing page is never the app (and never cached as the app)
   if(u.searchParams.has('swskip'))return; // client-core #36: the app fetches a new version straight from the network before reloading
-  var nav=r.mode==='navigate'||u.pathname===SP||u.pathname===SP+'index.html',key=nav?SP:r;
+  var app=u.pathname===SP||u.pathname===SP+'index.html';if(r.mode==='navigate'&&!app)return; /* Dec 17 bug fix: only the app page itself is saved as the app; other pages go straight to the network */
+  var nav=app,key=nav?SP:r;
+  if(!nav&&/\/(app|es|wn)\.js$/.test(u.pathname)&&u.searchParams.has('v')){ /* Dec 17 speed: app.js / es.js / wn.js – the saved copy at once (a new version has a new ?v=) */
+    e.respondWith(caches.open(CACHE).then(function(c){return c.match(r,{ignoreVary:true}).then(function(m){if(m)return m;return getAsset(c,u.href).then(function(){return c.match(u.href,{ignoreVary:true});}).then(function(m2){return m2||fetch(r);});});}).catch(function(){return fetch(r);}));return;}
   if(!nav&&/\.(png|jpe?g|svg|ico|webp|webmanifest)$|\/pdf(\.worker)?\.min\.js$|\/manifest\.json$/i.test(u.pathname)){ /* icons, pdf.js, manifest: the saved copy at once; refreshed in the background once a day */
     e.respondWith(caches.match(r).then(function(m){function get(){return fetch(r).then(function(res){if(res&&res.ok){var cp=res.clone();caches.open(CACHE).then(function(c){return c.put(r,cp);}).catch(function(){});}return res;});}
       if(m){var age=Date.now()-(Date.parse(m.headers.get('date')||'')||0);if(age>864e5)e.waitUntil(get().catch(function(){}));return m;}
       return get();}).catch(function(){return fetch(r);}));return;}
-  var net=(nav?fetch(u.origin+u.pathname,{cache:'no-cache',credentials:'same-origin'}):fetch(r)).then(function(res){if(res&&res.ok){var cp=res.clone();e.waitUntil(caches.open(CACHE).then(function(c){return c.match(key).then(function(old){var vo=function(x){return x&&x.headers?(x.headers.get('etag')||x.headers.get('last-modified')||''):'';},a=vo(old),b=vo(cp);if(a&&b&&a===b)return;return c.put(key,cp);});}));}return res;}); /* client-core #48: the same file is not written again */
+  var net=(nav?fetch(u.origin+u.pathname,{cache:'no-cache',credentials:'same-origin'}):fetch(r)).then(function(res){if(res&&res.ok){var cp=res.clone(),ct=nav?res.clone():null;e.waitUntil(caches.open(CACHE).then(function(c){return c.match(key).then(function(old){var vo=function(x){return x&&x.headers?(x.headers.get('etag')||x.headers.get('last-modified')||''):'';},a=vo(old),b=vo(cp);if(a&&b&&a===b)return;
+      if(!nav)return c.put(key,cp);
+      /* Dec 17 speed: the new page is saved only after its app.js / es.js are saved; the parts of this page and the one before are kept, older ones are removed */
+      return Promise.all([ct.text(),old?old.text():'']).then(function(t){return saveAssets(c,t[0]).then(function(){return c.put(key,cp);}).then(function(){return dropOldAssets(c,assetsOf(t[0],1).concat(assetsOf(t[1],1)));});});}).catch(function(){});}));}return res;}); /* client-core #48: the same file is not written again */
   e.waitUntil(net.catch(function(){}));
   var saved=caches.match(key);
   e.respondWith(new Promise(function(done){var over=false;function give(x){if(!over&&x){over=true;done(x);}}
