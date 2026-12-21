@@ -3251,6 +3251,8 @@ function openReqForm(x,pre){var andNew=0; /* ChatGPT idea 1057: Save and add ano
   try{var rqSn=function(){var sh=document.querySelector('#scrim .sheet');if(!sh)return '';return [].map.call(sh.querySelectorAll('input:not([type=file]),textarea,select'),function(i){return i.type==='checkbox'||i.type==='radio'?String(i.checked):i.value;}).join('\u0001')+'|'+pics.length+'|'+vids.length;},rq0=rqSn();S.guard=function(){return rqSn()!==rq0;};}catch(e){} /* Dec 17 (Yossi): Back on a half-filled job request asks before throwing it away */
   setTimeout(function(){try{if(!x)nm.focus();}catch(e){}},300);}
 function reqEst(t,o){o=o||reqOf(t);var L=estCached()||[];if(o.est){var e=L.filter(function(z){return z.id===o.est;})[0];if(e)return e;}
+  /* Dec 21 (Yossi): a request shows only the estimate made from it – the guess below is only for old requests and never takes an estimate that another request owns */
+  var own={};try{allT().forEach(function(x){if(x&&x.id!==t.id&&isReq(x)){var ox=reqOf(x);if(ox.est)own[ox.est]=1;}});}catch(x){}L=L.filter(function(z){return !own[z.id];});
   /* A9-5: the same address first; the customer's name only when that customer has just one estimate (and its address doesn't say another place) */
   var low=function(v){return String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');},A=low(t.address),C=low(o.customer);
   var sameA=function(z){var B=low(z.address);if(!A||!B)return false;if(A===B)return true;var sh=A.length<B.length?A:B,lg=A.length<B.length?B:A;return sh.length>=8&&lg.indexOf(sh)===0;};
