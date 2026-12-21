@@ -9131,7 +9131,7 @@ function estView(){
     [['wait','WAITING FOR CLAUDE'],['need','NEEDS YOU'],['ready','READY'],['sent','SENT TO CUSTOMER']].forEach(function(g){var l=G[g[0]];if(!l.length)return;
       var lim=g[0]==='sent'&&!qw.length&&!S.estAll?Math.min(40,max-n):max-n;if(lim<=0){cut+=l.length;return;}
       res.appendChild(el('h3',{text:T(g[1])}));l.slice(0,lim).forEach(function(e){res.appendChild(card(e));n++;});if(l.length>lim)cut+=l.length-lim;});
-    if(cut)res.appendChild(el('button',{class:'cbtn',style:'width:100%;margin:4px 0 12px',onclick:function(){S.estAll=1;paintE();}},T('Show all')+' ('+EL.length+')'));}  paintE();S.estRepaint=paintE;invAllLoad(function(){if(res.isConnected)paintE();});
+    if(cut)res.appendChild(el('button',{class:'cbtn',style:'width:100%;margin:4px 0 12px',onclick:function(){S.estAll=1;paintE();}},T('Show all')+' ('+EL.length+')'));}  paintE();S.estRepaint=paintE;invAllLoad(function(){if(res.isConnected)paintE();});if(moneyCan()&&!S.viewAs)moneyLoad(function(){if(res.isConnected)paintE();}); /* Dec 21 (Yossi): invoice cards show the QuickBooks number too */
   return wrap;
 }
 // New / edit: customer, address, email, what the job is (talk or type), photos
