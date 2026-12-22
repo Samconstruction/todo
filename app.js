@@ -3504,7 +3504,7 @@ function workerView(){
     el('button',{class:'primary',onclick:function(){annOk(a.id);}},'✓ '+T('OK, got it'))));
   if(un&&!(heroX&&un.id===heroX.id)){var m=lastMsg(un);wrap.appendChild(el('div',{class:'nlist'},el('button',{class:'nrow wmsg',onclick:function(){haptic();openChat(un.id);}},avatar(m.by,nameOf(m.by),40),el('span',{class:'nrt'},el('b',{text:LANG==='es'?nameOf(m.by)+' '+T('wrote to you'):T('New message from')+' '+nameOf(m.by)}) /* Dec 17 Spanish fit: 'Yossi te escribió' */,el('small',{text:msgLabel(m)+(freshUnread().length>1?' · +'+(freshUnread().length-1)+' '+T(freshUnread().length===2?'more chat':'more chats'):'')})),el('span',{class:'nrb',text:String(freshUnread().length)}),el('span',{class:'nrc',text:'›'}))));} /* same row style as Messages (Dec 6) */
   if(more.length)wrap.appendChild(alertLine('🏗','+'+more.length+' '+(more.length===1?T('more job today'):T('more jobs today')),more.map(function(x){var jn=(jobOf(x.job)||{}).name||'',tt=(LANG==='es'&&x.titleEs)||x.title||'';return jn&&tt&&tt!==jn?tt+' – '+jn:(tt||jn);}).join(', '),function(){goView('myjobs');},'warn'));
-  wrap=wrap0;var big=el('div',{class:'bigs'});
+  wrap=wrap0;var big=el('div',{class:'bigs'});if(heroX)big.appendChild(jobHero(heroX,here)); /* Dec 21 (Yossi): the job card with FOTO / MENSAJE / TERMINADO comes first – the report and Sunday questions go under it, so the buttons are always on the first screen */
   // Monday: Sunday not answered yet → "Did you work on Sunday?"
   if(isMon(tdy))lead.forEach(function(c){var su=addDays(tdy,-1);if(!reportFor(c.id,su))big.appendChild(workAsk(c,su,true));});
   // Sunday: ask first – "Are you working today?"
@@ -3514,7 +3514,7 @@ function workerView(){
     if(r&&r.nowork){big.appendChild(bigBtn('☀️',T('No work today'),T('tap to change'),function(){openSheet([workAsk(c,tdy,false),el('button',{class:'ghost',onclick:closeSheet},T('Cancel'))]);},'','ok'));return;}
     if(r){big.appendChild(repSummary(c,r,tdy));return;}
     big.appendChild(bigBtn('📋',r?T('Report sent'):T('Send report'),r?'✓ '+r.people.filter(function(p){return p.present!==false;}).length+'/'+c.members.length+' '+T('came')+' · '+T('tap to change'):crewTitle(c)+' · '+T('Today'),function(){openReportEditor(c,tdy);},r?'':'go',r?'ok':''));});
-  if(heroX)big.appendChild(jobHero(heroX,here));
+  if(heroX){}
   else if(lead.length){
     big.appendChild(bigBtn('📞',T('Call my crew'),crewTitle(lead[0]),function(){var c=lead[0];openSheet([el('h2',{text:'📞 '+crewTitle(c)})].concat(scMems(c).map(function(e){return telRow(e.name,e.ph,'',e.id||undefined);})).concat([el('button',{class:'ghost',onclick:closeSheet},T('Close'))]));}));
     big.appendChild(bigBtn('📅',T('My week'),S.myweek?T('Reports and overtime'):T('Reports this week'),function(){goView('week');}));
