@@ -3690,7 +3690,22 @@ function wxLoad(t){t=t||'Monroe';var c=WXC[t];if(c&&Date.now()-c.at<30*60000)ret
   var u='https://api.open-meteo.com/v1/forecast?latitude='+g.lat+'&longitude='+g.lng+'&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m'+
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,snowfall_sum,precipitation_sum,wind_speed_10m_max'+
     '&hourly=temperature_2m,weather_code,precipitation_probability,snowfall&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=10';
-  return fetch(u).then(function(r){if(!r.ok)throw new Error('wx');return r.json();}).then(function(d){WXC[t]={d:d,at:Date.now()};if(t==='Monroe'){WX=d;WXAT=Date.now();}return d;});});}
+  return fetch(u).then(function(r){if(!r.ok)throw new Error('wx');return r.json();}).then(function(d){
+    var u2='https://api.open-meteo.com/v1/forecast?latitude='+g.lat+'&longitude='+g.lng+'&daily=snowfall_sum&hourly=snowfall&models='+WXM+'&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=10';
+    return fetch(u2).then(function(r){if(!r.ok)throw new Error('wx2');return r.json();}).then(function(m){wxFix(d,m);},function(){}).then(function(){WXC[t]={d:d,at:Date.now()};if(t==='Monroe'){WX=d;WXAT=Date.now();}return d;});});});}
+/* Dec 24 (Yossi: "I keep getting snow notifications, but there was no snow"): the free forecast used only the American GFS model, which keeps calling for snow when it rains.
+   Now the snow comes from 5 models (American, European, German, Canadian, National Weather Service blend) and the app goes with the middle one. */
+var WXM='gfs_seamless,ecmwf_ifs025,icon_seamless,gem_seamless,ncep_nbm_conus';
+function wxSer(h,key){return WXM.split(',').map(function(m){return h&&h[key+'_'+m];}).filter(function(a){return Array.isArray(a)&&a.some(function(v){return v!=null;});});}
+function wxMedSeries(h,key){var ser=wxSer(h,key);if(!ser.length)return null;return ser[0].map(function(x,k){var v=ser.map(function(a){return a[k];}).filter(function(y){return y!=null;}).map(Number).sort(function(a,b){return a-b;});return v.length?v[Math.floor((v.length-1)/2)]:0;});} /* each hour: the middle of the models (the lower one when even) */
+function wxMedDay(D,key){var ser=wxSer(D,key);if(!ser.length||!D.time)return null;return D.time.map(function(t,k){var v=ser.map(function(a){return a[k];}).filter(function(x){return x!=null;}).map(Number).sort(function(a,b){return a-b;});return v.length?v[Math.floor((v.length-1)/2)]:0;});}
+function wxNoSnowCode(c){c=+c;return c===71||c===85?61:c===73?63:c===75||c===86?65:c===77?51:c;}
+function wxFix(d,m){try{
+  if(m&&m.hourly&&d.hourly&&d.hourly.time){var s=wxMedSeries(m.hourly,'snowfall');if(s){var ix={};m.hourly.time.forEach(function(t,k){ix[t]=k;});
+    d.hourly.snowfall=d.hourly.time.map(function(t,k){var v=ix[t]!=null?+s[ix[t]]||0:0;if(!v&&d.hourly.weather_code)d.hourly.weather_code[k]=wxNoSnowCode(d.hourly.weather_code[k]);return v;});}}
+  if(m&&m.daily&&d.daily&&d.daily.time){var ds=wxMedDay(m.daily,'snowfall_sum');if(ds){var dx={};m.daily.time.forEach(function(t,k){dx[t]=k;});
+    d.daily.snowfall_sum=d.daily.time.map(function(t,k){var v=dx[t]!=null?+ds[dx[t]]||0:0;if(v<0.1&&d.daily.weather_code)d.daily.weather_code[k]=wxNoSnowCode(d.daily.weather_code[k]);return v;});}}
+  d._models=1;}catch(e){}}
 function openWeather(town,full){try{navigator.permissions.query({name:'geolocation'}).then(function(r){if(r.state!=='denied')store('sam_nohere',null);}).catch(function(){});/* Dec 17 bug fix */}catch(e){}if(typeof town==='string')WXSEL=town;else if(navigator.geolocation&&store('sam_nohere')!=='1')WXSEL='Here';var tw=wxTowns(),box=el('div',{class:'wxbox'});if(WXSEL==='Here'&&tw.here)WXSEL=tw.here;if(tw.all.indexOf(WXSEL)<0)WXSEL=tw.all[0]||'Monroe';
   var chips=el('div',{class:'wxchips'},tw.all.map(function(t){var td=tw.today.indexOf(t)>=0&&t!=='Monroe';
     return el('button',{class:'wxchip'+(t===WXSEL?' on':'')+(td?' td':''),'data-t':t,onclick:function(){if(t===WXSEL)return;WXSEL=t;haptic();
@@ -3780,10 +3795,10 @@ var WXTRY=0,SNA=null,SNAT=0,SNAK='';
 function snowTowns(){var seen={monroe:1},l=['Monroe'];((S.sn&&S.sn.custs)||[]).forEach(function(c){if(String(c.note||'').indexOf('[practice]')===0)return;var t=townOf(c.address);if(t&&!seen[t.toLowerCase()]){seen[t.toLowerCase()]=1;l.push(t);}});return l.slice(0,20);}
 function snowAheadLoad(){var towns=snowTowns();
   return Promise.all(towns.map(function(t){return geoTown(t).then(function(g){return {t:t,g:g};},function(){return null;});})).then(function(gs){gs=gs.filter(Boolean);if(!gs.length)return null;
-    var u='https://api.open-meteo.com/v1/forecast?latitude='+gs.map(function(x){return x.g.lat;}).join(',')+'&longitude='+gs.map(function(x){return x.g.lng;}).join(',')+'&hourly=snowfall&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=8';
+    var u='https://api.open-meteo.com/v1/forecast?latitude='+gs.map(function(x){return x.g.lat;}).join(',')+'&longitude='+gs.map(function(x){return x.g.lng;}).join(',')+'&hourly=snowfall&models='+WXM+'&precipitation_unit=inch&timezone=America%2FNew_York&forecast_days=8';
     return fetch(u).then(function(r){if(!r.ok)throw new Error('wx');return r.json();}).then(function(d){var arr=Array.isArray(d)?d:[d],ny=nyNow(),nowS=ny.d+'T'+('0'+ny.h).slice(-2)+':00',out=[];
-      arr.forEach(function(x,i){var h=x.hourly;if(!h||!gs[i])return;var first=null,tot=0,n=0;
-        for(var k=0;k<h.time.length&&n<168;k++){if(h.time[k]<nowS)continue;n++;var s=+h.snowfall[k]||0;if(s>0){if(!first)first=h.time[k];tot+=s;}}
+      arr.forEach(function(x,i){var h=x.hourly;if(!h||!gs[i])return;var first=null,tot=0,n=0,SS=wxMedSeries(h,'snowfall')||h.snowfall||[]; /* Dec 24: middle of 5 models, not GFS alone */
+        for(var k=0;k<h.time.length&&n<168;k++){if(h.time[k]<nowS)continue;n++;var s=+SS[k]||0;if(s>0){if(!first)first=h.time[k];tot+=s;}}
         if(first&&tot>=0.5)out.push({t:gs[i].t,first:first,tot:tot});});
       out.sort(function(a,b){return (b.t==='Monroe')-(a.t==='Monroe')||b.tot-a.tot;});SNA=out;SNAT=Date.now();return out;});});}
 /* removed unused snowSoonCard (Dec 14 cleanup) */
