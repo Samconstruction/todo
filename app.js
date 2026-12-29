@@ -1923,7 +1923,8 @@ function ownerView(){if(!ownerView._pf||Date.now()-ownerView._pf>300000){ownerVi
   wrap.appendChild(nlist(
     S.qbOn?nrow('💵',T('Payments owed'),null/* Dec 17 Control Center: short */,function(){openMoney();}/* Dec 17 bug fix: opens Money */):null, // shows once QuickBooks is connected
     nrow('📗','QuickBooks',qbOn()?T('Connected'):T('Not connected')/* Dec 17 Control Center: short */,function(){openQbPage();},0,'g'),    S.me==='Yossi'&&!S.viewAs?nrow('📗',T('Claude keys'),null/* Dec 17 Control Center: short */,function(){openEstRt();},0,'g'):null, /* Dec 14 (Yossi): the Claude task keys – the QuickBooks helper is at the bottom */
-    S.me==='Yossi'&&!S.viewAs?nrow('🤖',T('AI key'),null/* Dec 17 Control Center: short */,function(){openAiKey();},0,'g'):null, /* Dec 13 (Yossi): moved here from Settings */
+    S.me==='Yossi'&&!S.viewAs?nrow('🤖',T('AI key'),null/* Dec 17 Control Center: short */,function(){openAiKey();},0,'g'):null,
+    S.me==='Yossi'&&!S.viewAs?nrow('🔑',T('Claude key'),T('Make a post · invoices'),function(){bpAiKeySheet(function(){toast('✅ '+T('New Claude key saved'));});},0,'g'):null, /* Dec 29 (Yossi): put in a new Anthropic key when the old one runs out */ /* Dec 13 (Yossi): moved here from Settings */
     nrow('⏰',T('Reminders'),null/* Dec 17 Control Center: short */,function(){openRems();},0,'o'),
     isY?(function(){var c0=cch('aicost'),fmt=function(c){return c?'Sam $'+(+c.sam||0).toFixed(2)+' · '+T('Make a post')+' $'+(+c.post||0).toFixed(2):'…';},r0=nrow('✨',T('Claude this month'),fmt(c0),function(){openAiCosts();},0,'p'); /* Dec 17 (Yossi): what Sam and Make a post cost this month */
       callRaw('aiCosts',{}).then(function(c){cch('aicost',c);var old=fmt(c0),nw=fmt(c);if(old===nw)return;var w=document.createTreeWalker(r0,NodeFilter.SHOW_TEXT),n;while((n=w.nextNode())){if(n.nodeValue===old){n.nodeValue=nw;break;}}}).catch(function(){});return r0;})():null,
@@ -5723,7 +5724,7 @@ function bpAiBtn(t,getSrc,title,redraw,reopen,isV){var b=el('button',{class:'cbt
       if(r&&r.ba&&b._onBa)try{b._onBa(r.ba);}catch(e){} /* Dec 8: the AI saw a before and after */
       if(r&&r.title&&title.value===before){title.value=r.title;redraw();}}).catch(function(e){b.disabled=false;b.textContent='✨ '+T('AI title');if(!auto)toast('❗ '+errText(e));});});}
   b._go=go;return b;}
-function bpAiKeySheet(done){if(S.me!=='Yossi'){toast(T('Ask Yossi to turn on the AI title'));return;}var k=el('input',{class:'in',placeholder:'sk-ant-…',autocomplete:'off',autocapitalize:'off',spellcheck:'false'}),sv;
+function bpAiKeySheet(done){if(S.me!=='Yossi'){toast(T('Ask Yossi to turn on the AI title'));return;}var k=el('input',{class:'in',type:'password',placeholder:'sk-ant-…',autocomplete:'new-password',autocapitalize:'off',spellcheck:'false'}),sv; /* Dec 29: the key is hidden while pasting */
   sv=el('button',{class:'primary',style:'width:100%',onclick:function(){var v=k.value.trim();if(!v){toast(T('Paste the key'));return;}sv.disabled=true;
     call('bpAiKey',{key:v}).then(function(r){toast('✓ '+T('AI title is on'));closeSheet();if(done)setTimeout(done,300);}).catch(function(e){sv.disabled=false;toast('❗ '+(/BAD_KEY/.test(String(e&&e.message||e))?T('The Claude key does not work'):errText(e)));});}},T('Save the key'));
   openSheet([el('h2',{text:'✨ '+T('Turn on the AI title')}),
