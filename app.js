@@ -9765,7 +9765,7 @@ function invQuickOpen(x,tried){if(!tried&&estWide()&&isEst()&&!document.getEleme
   /* Dec 21 (Yossi + ChatGPT plan): the invoice opens full screen – what is still owed on top, one big Record a payment, the everyday buttons in one row */
   function sb(ic,t,fn){return el('button',{class:'estsecb',type:'button',onclick:function(){haptic&&haptic();fn.call(this);}},el('span',{class:'ibx',html:icoSvg(ic)||''}),el('b',{text:t}));}
   var SEC=[];
-  if(!isPd&&!va&&!x.est&&!invHasPayC(x))SEC.push(sb('✎',T('Change the invoice'),function(){closeSheet(true,true);invChange(x);}));
+  if(!isPd&&!va&&!invHasPayC(x))SEC.push(sb('✎',T('Change the invoice'), /* Dec 31 (Yossi): also on an invoice made from an estimate – add a line to the same invoice */function(){closeSheet(true,true);invChange(x);}));
   SEC.push(sb('📄',T('Open the SAM Works PDF'),function(){pdfFull(io);}));
   if(mr&&!isPd&&!va)SEC.push(sb(sn?'↩':'☑',sn?T('Mark as not sent'):T('Mark as sent'),function(){invAutoSent(mr,!sn);closeSheet(true,true);setTimeout(function(){invQuickOpen(x);},350);}));
   var eo=x.est?estOf(x.est):null;if(eo)SEC.push(sb('📝',T('Open the estimate'),function(){closeSheet(true,true);openEstOne(eo.id);}));
